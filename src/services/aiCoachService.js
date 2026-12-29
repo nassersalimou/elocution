@@ -7,7 +7,7 @@ const COACH_MODES_KEY = 'elocution-coach-modes';
 const BILAN_TIMEOUT_MS = 90000;
 
 // 'ok' | 'code' (code d'accès manquant ou faux) | 'offline'
-// 15 s : le serveur en ligne (Cloud Run) met quelques secondes à se réveiller.
+// 15 s : un serveur en ligne met quelques secondes à se réveiller.
 export async function getCoachStatus() {
   const controller = new AbortController();
   const timeoutId = setTimeout(() => controller.abort(), 15000);
@@ -60,7 +60,7 @@ async function post(path, body, timeoutMs = 45000) {
     return {
       ok: false,
       reason: 'offline',
-      message: 'Le serveur local du coach IA est éteint : lance local-ai/server.py.',
+      message: "Serveur IA injoignable : lance-le (voir le guide sur GitHub) ou vérifie son adresse dans Réglages.",
     };
   }
 
@@ -268,7 +268,7 @@ export async function voiceFeedback({
     return {
       ok: false,
       reason: 'offline',
-      message: 'Le serveur local du coach IA est éteint : lance local-ai/server.py.',
+      message: "Serveur IA injoignable : lance-le (voir le guide sur GitHub) ou vérifie son adresse dans Réglages.",
     };
   }
 
@@ -367,7 +367,7 @@ export async function duelTurnAudio({
     return {
       ok: false,
       reason: 'offline',
-      message: 'Le serveur local du coach IA est éteint : lance local-ai/server.py.',
+      message: "Serveur IA injoignable : lance-le (voir le guide sur GitHub) ou vérifie son adresse dans Réglages.",
     };
   }
 

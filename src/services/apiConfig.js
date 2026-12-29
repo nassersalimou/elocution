@@ -1,4 +1,41 @@
-export const AI_BASE = (import.meta.env?.VITE_AI_URL || 'http://127.0.0.1:8765').replace(/\/$/, '');
+// Adresse du serveur IA : celle saisie dans Réglages, sinon celle du build, sinon ce PC.
+const URL_KEY = 'elocution-ai-url';
+export const DEFAULT_AI_BASE = (import.meta.env?.VITE_AI_URL || 'http://127.0.0.1:8765').replace(/\/+$/, '');
+
+function readAiUrl() {
+  try {
+    return (typeof localStorage !== 'undefined' ? localStorage.getItem(URL_KEY) : '') || '';
+  } catch {
+    return '';
+  }
+}
+
+// Renvoie l'adresse nettoyée, '' si vide, ou null si ce n'est pas une adresse http(s).
+export function cleanAiUrl(value) {
+  const text = (value || '').trim();
+  if (!text) return '';
+  try {
+    const url = new URL(text);
+    if (url.protocol !== 'http:' && url.protocol !== 'https:') return null;
+    return (url.origin + url.pathname).replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
+}
+
+export const AI_BASE = cleanAiUrl(readAiUrl()) || DEFAULT_AI_BASE;
+
+export function setAiUrl(value) {
+  const url = cleanAiUrl(value);
+  if (url === null) return false;
+  try {
+    if (url && url !== DEFAULT_AI_BASE) localStorage.setItem(URL_KEY, url);
+    else localStorage.removeItem(URL_KEY);
+  } catch {
+    /* ignore */
+  }
+  return true;
+}
 
 const KEY = 'elocution-access-code';
 

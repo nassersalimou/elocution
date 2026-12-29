@@ -4,7 +4,7 @@ import { resetProfile, updateProfile } from '../services/storageService';
 import { checkVoiceAnalysisAvailability, unloadVoiceModel } from '../services/voiceAnalysis/voiceAnalysisService';
 import { useNavigate } from 'react-router-dom';
 import { getVoicePrefs, setVoicePrefs, speak, stopSpeaking } from '../services/speechService';
-import { AI_BASE, aiHeaders, getAccessCode, setAccessCode } from '../services/apiConfig';
+import { AI_BASE, aiHeaders, getAccessCode, setAccessCode, setAiUrl } from '../services/apiConfig';
 
 export function SettingsPage() {
   const { profile, refresh } = useProfile();
@@ -15,6 +15,8 @@ export function SettingsPage() {
   const [ttsUsage, setTtsUsage] = useState(null);
   const [accessCode, setAccessCodeState] = useState(() => getAccessCode());
   const [showCode, setShowCode] = useState(false);
+  const [aiUrl, setAiUrlState] = useState(AI_BASE);
+  const [urlError, setUrlError] = useState('');
 
   useEffect(() => {
     checkVoiceAnalysisAvailability().then(setVoiceAvailable);
@@ -58,8 +60,8 @@ export function SettingsPage() {
       <div className="card" style={{ marginBottom: '1rem' }}>
         <h3 style={{ marginBottom: '0.5rem' }}>Voix du coach et de l'adversaire</h3>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1rem', lineHeight: 1.5 }}>
-          La voix HD de Google est bien plus claire que celle du navigateur. Elle est gratuite jusqu'à 900 000 caractères
-          par mois ; au-delà, l'app repasse automatiquement sur la voix du navigateur.
+          La voix HD de Google est plus claire, mais demande une clé Google Text-to-Speech sur le serveur IA. Sans elle,
+          l'app utilise automatiquement la voix du navigateur.
         </p>
         <label className="label">Qualité</label>
         <div className="option-grid" style={{ marginBottom: '1rem' }}>
@@ -100,7 +102,7 @@ export function SettingsPage() {
           >
             Tester la voix
           </button>
-          {ttsUsage && (
+          {ttsUsage?.available && (
             <span style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
               Ce mois-ci : {ttsUsage.chars.toLocaleString('fr-FR')} / {ttsUsage.limit.toLocaleString('fr-FR')} caractères gratuits
             </span>
@@ -109,14 +111,32 @@ export function SettingsPage() {
       </div>
 
       <div className="card" style={{ marginBottom: '1rem' }}>
-        <h3 style={{ marginBottom: '0.5rem' }}>Code d'accès IA</h3>
+        <h3 style={{ marginBottom: '0.5rem' }}>Serveur IA</h3>
         <p style={{ color: 'var(--text-secondary)', fontSize: '0.85rem', marginBottom: '1rem', lineHeight: 1.5 }}>
-          Le code d'accès est donné par la personne qui a partagé l'application.
+          L'IA tourne sur ton propre serveur, avec ta clé Gemini gratuite.{' '}
+          <a href="https://github.com/nassersalimou/elocution#activer-lia" target="_blank" rel="noreferrer" style={{ color: 'var(--violet-light)' }}>
+            Voir le guide d'installation
+          </a>
+          . Le code d'accès n'est utile que si le serveur en demande un.
         </p>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '0.75rem' }}>
           <div>
+            <label htmlFor="ai-url" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
+              Adresse du serveur IA
+            </label>
+            <input
+              id="ai-url"
+              type="url"
+              className="input"
+              value={aiUrl}
+              onChange={(e) => setAiUrlState(e.target.value)}
+              placeholder="http://127.0.0.1:8765"
+            />
+            {urlError && <p role="alert" style={{ color: 'var(--orange)', fontSize: '0.85rem', margin: '0.35rem 0 0' }}>{urlError}</p>}
+          </div>
+          <div>
             <label htmlFor="ai-access-code" style={{ display: 'block', fontSize: '0.85rem', fontWeight: 600, marginBottom: '0.35rem' }}>
-              Code d'accès
+              Code d'accès (facultatif)
             </label>
             <div style={{ display: 'flex', gap: '0.5rem' }}>
               <input
@@ -144,6 +164,10 @@ export function SettingsPage() {
               type="button"
               className="btn btn-primary"
               onClick={() => {
+                if (!setAiUrl(aiUrl)) {
+                  setUrlError('Adresse invalide : elle doit commencer par http:// ou https://');
+                  return;
+                }
                 setAccessCode(accessCode);
                 window.location.reload();
               }}

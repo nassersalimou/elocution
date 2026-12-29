@@ -7,9 +7,8 @@ RUN apt-get update && \
 WORKDIR /app
 
 COPY requirements.txt .
-# ctranslate2 est fige en 3.24 pour Windows ; sous Linux on laisse faster-whisper choisir
-RUN grep -v '^ctranslate2' requirements.txt > requirements-docker.txt && \
-    pip install --no-cache-dir -r requirements-docker.txt
+
+RUN pip install --no-cache-dir -r requirements.txt
 
 COPY . .
 

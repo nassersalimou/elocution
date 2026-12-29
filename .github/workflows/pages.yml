@@ -25,9 +25,6 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run build
-        env:
-          # Adresse du serveur IA (Cloud Run), réglée dans Settings > Secrets and variables > Actions > Variables
-          VITE_AI_URL: ${{ vars.VITE_AI_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist

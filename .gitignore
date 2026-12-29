@@ -26,6 +26,7 @@ dist-ssr
 # Secrets (clés API)
 .env
 .env.*
+!.env.example
 
 # Environnements et fichiers locaux
 .venv/
@@ -33,4 +34,5 @@ __pycache__/
 *.pyc
 .agents/
 cloud/
+.claude/
 

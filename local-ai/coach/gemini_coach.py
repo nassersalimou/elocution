@@ -25,10 +25,6 @@ else:
     load_dotenv()
 
 DEFAULT_MODELS = "gemini-3.8-flash,gemini-3.7-flash,gemini-3.5-flash-lite,gemini-3.1-flash-lite,gemma-4-31b-it"
-VERTEX_PROJECT = os.getenv("VERTEX_PROJECT", "")
-VERTEX_LOCATION = os.getenv("VERTEX_LOCATION", "global")
-VERTEX_MODELS = os.getenv("VERTEX_MODELS", "gemini-3.8-flash,gemini-3.7-flash")
-VERTEX_PRO_MODELS = os.getenv("VERTEX_PRO_MODELS", "gemini-3.1-pro-preview,gemini-2.5-pro")
 
 # Dictionnaire mémoire : "source:modele" -> date (timestamp) jusqu'à laquelle on l'évite.
 # Quota épuisé : 1 h ; modèle lent ou surchargé (504, délai) : 10 min.
@@ -36,14 +32,6 @@ _exhausted_models: Dict[str, float] = {}
 
 def get_configured_models() -> List[str]:
     raw = os.getenv("GEMINI_MODELS") or os.getenv("GEMINI_MODEL") or DEFAULT_MODELS
-    return [m.strip() for m in raw.split(",") if m.strip()]
-
-def get_vertex_models() -> List[str]:
-    raw = os.getenv("VERTEX_MODELS", "gemini-3.8-flash,gemini-3.7-flash")
-    return [m.strip() for m in raw.split(",") if m.strip()]
-
-def get_vertex_pro_models() -> List[str]:
-    raw = os.getenv("VERTEX_PRO_MODELS", "gemini-3.1-pro-preview,gemini-2.5-pro")
     return [m.strip() for m in raw.split(",") if m.strip()]
 
 def get_exhausted_models() -> List[str]:
@@ -67,14 +55,12 @@ def mark_model_exhausted(model_key: str, seconds: int = 3600):
 
 # Clients genai créés paresseusement
 _client: Optional[genai.Client] = None
-_vertex_client: Optional[genai.Client] = None
 
 def get_api_key() -> str:
     return (os.getenv("GEMINI_API_KEY") or "").strip()
 
 def is_coach_available() -> bool:
-    project = (os.getenv("VERTEX_PROJECT", "") or VERTEX_PROJECT).strip()
-    return bool(get_api_key()) or bool(project)
+    return bool(get_api_key())
 
 def get_client() -> Optional[genai.Client]:
     global _client
@@ -88,29 +74,6 @@ def get_client() -> Optional[genai.Client]:
         except Exception:
             _client = genai.Client(api_key=api_key)
     return _client
-
-def get_vertex_client() -> Optional[genai.Client]:
-    global _vertex_client
-    project = (os.getenv("VERTEX_PROJECT", "") or VERTEX_PROJECT).strip()
-    if not project:
-        return None
-    if _vertex_client is None:
-        location = (os.getenv("VERTEX_LOCATION", "global") or VERTEX_LOCATION).strip()
-        try:
-            http_opts = types.HttpOptions(retry_options=types.HttpRetryOptions(attempts=1))
-            _vertex_client = genai.Client(
-                vertexai=True,
-                project=project,
-                location=location,
-                http_options=http_opts,
-            )
-        except Exception:
-            _vertex_client = genai.Client(
-                vertexai=True,
-                project=project,
-                location=location,
-            )
-    return _vertex_client
 
 THEME_ROLES = {
     "debat": "un contradicteur de débat public qui attaque la logique et les preuves",
@@ -178,26 +141,18 @@ def call_gemini(
     parts: Optional[List[types.Part]] = None,
     rapide: bool = False,
 ) -> tuple[dict, str]:
-    """rapide=True : échange en direct (réplique, tour de duel, transcription) → Vertex Flash
-    d'abord (≈0,1 centime de crédit, vitesse régulière), car les modèles gratuits sont
-    souvent saturés (504 après 14 s mesuré) ; le gratuit reste en secours."""
+    """Essaie les modèles configurés l'un après l'autre. rapide=True (échange en direct) :
+    les modèles « lite », plus rapides et moins saturés, passent en premier."""
     client_cle = get_client()
-    client_vertex = get_vertex_client()
-
-    raw_attempts: List[tuple[str, Optional[genai.Client], str]] = []
-    if bilan:
-        for m in get_vertex_pro_models():
-            raw_attempts.append(("vertex-pro", client_vertex, m))
-    free = [("gratuit", client_cle, m) for m in get_configured_models()]
-    paid_flash = [("vertex", client_vertex, m) for m in get_vertex_models()]
-    raw_attempts += (paid_flash + free) if rapide else (free + paid_flash)
-
-    attempts = [(source, client, model) for source, client, model in raw_attempts if client is not None]
+    models = get_configured_models()
+    if rapide:
+        models = sorted(models, key=lambda m: "lite" not in m)
+    attempts = [("gemini", client_cle, m) for m in models] if client_cle else []
 
     if not attempts:
         raise HTTPException(
             status_code=503,
-            detail="Coach IA indisponible (aucune source configurée : clé API ou Vertex AI)"
+            detail="Clé Gemini absente : mets GEMINI_API_KEY dans local-ai/.env (clé gratuite sur https://aistudio.google.com/apikey), puis relance le serveur."
         )
 
     sys_instruction = SYSTEM_BASE
@@ -381,29 +336,17 @@ coach_router = APIRouter(prefix="/coach", tags=["coach"])
 
 @coach_router.get("/status")
 def get_coach_status() -> dict:
-    vertex_project = (os.getenv("VERTEX_PROJECT", "") or VERTEX_PROJECT).strip()
-    vertex_models = get_vertex_models()
-    pro_models = get_vertex_pro_models()
     models = get_configured_models()
     exhausted = get_exhausted_models()
 
-    candidates: List[str] = []
-    if get_api_key():
-        candidates.extend([f"gratuit:{m}" for m in models])
-    if vertex_project:
-        candidates.extend([f"vertex:{m}" for m in vertex_models])
-    if not candidates:
-        candidates = [f"gratuit:{m}" for m in models]
+    candidates = [f"gemini:{m}" for m in models]
 
     active_model = next((c for c in candidates if c not in exhausted), candidates[0] if candidates else "")
 
     return {
         "available": is_coach_available(),
-        "vertex": bool(vertex_project),
         "model": active_model,
         "models": models,
-        "vertexModels": vertex_models,
-        "proModels": pro_models,
         "exhausted": exhausted,
     }
 

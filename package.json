@@ -7,9 +7,9 @@
     "dev": "node ./node_modules/vite/bin/vite.js",
     "build": "node ./node_modules/vite/bin/vite.js build",
     "test": "node tests/core.test.js",
-    "test:ai": "C:\\Users\\couco\\eloquence-ai-venv\\Scripts\\python.exe local-ai/test_ai_engine.py",
-    "test:coach": "C:\\Users\\couco\\eloquence-ai-venv\\Scripts\\python.exe local-ai/test_coach.py",
-    "ai": "C:\\Users\\couco\\eloquence-ai-venv\\Scripts\\python.exe local-ai/server.py",
+    "test:ai": "python local-ai/test_ai_engine.py",
+    "test:coach": "python local-ai/test_coach.py",
+    "ai": "python local-ai/server.py",
     "lint": "node ./node_modules/oxlint/bin/oxlint",
     "preview": "node ./node_modules/vite/bin/vite.js preview"
   },

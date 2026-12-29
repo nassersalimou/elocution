@@ -1,5 +1,5 @@
 """
-Garde d'accès et limitation quotidienne pour le serveur IA (Cloud Run).
+Garde d'accès et limitation quotidienne pour le serveur IA.
 Si ACCESS_CODE est vide, aucun contrôle n'est effectué (usage local).
 """
 import os
